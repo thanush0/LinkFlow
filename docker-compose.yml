@@ -1,0 +1,44 @@
+version: "3.9"
+
+services:
+  bot:
+    build: .
+    image: linkview007:latest
+    container_name: linkview007_bot
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data          # SQLite database persistence
+      - ./logs:/app/logs          # Log files persistence
+      - /tmp/linkview007:/tmp/linkview007   # Temp download dir
+    ports:
+      - "8000:8000"
+    networks:
+      - linkview_net
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: linkview007_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro          # TLS certificates
+      - ./static:/var/www/static:ro
+    depends_on:
+      - bot
+    networks:
+      - linkview_net
+
+networks:
+  linkview_net:
+    driver: bridge
