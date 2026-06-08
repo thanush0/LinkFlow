@@ -18,6 +18,7 @@ def build_ytdlp_options(*, download: bool) -> Dict[str, Any]:
     opts: Dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
+        "noprogress": True,
         "noplaylist": True,
     }
     if download:
