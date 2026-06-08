@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 import aiohttp
-from telegram import Bot
+from telegram import Bot, Message
 from telegram.error import TelegramError
 
 from config import config
@@ -43,6 +43,7 @@ class DownloaderService:
         chat_id: int,
         info: VideoInfo,
         reply_to: int,
+        status_message: Optional[Message] = None,
     ) -> DownloadResult:
         """
         Try to send the file to Telegram.
@@ -74,7 +75,7 @@ class DownloaderService:
             return result
 
         # 3. Download locally and upload
-        return await self._download_and_upload(chat_id, info, reply_to)
+        return await self._download_and_upload(chat_id, info, reply_to, status_message)
 
     # ── Internal strategies ───────────────────────────────────────────────────
 
@@ -129,7 +130,7 @@ class DownloaderService:
             return DownloadResult(success=False, error=str(exc))
 
     async def _download_and_upload(
-        self, chat_id: int, info: VideoInfo, reply_to: int
+        self, chat_id: int, info: VideoInfo, reply_to: int, status_message: Optional[Message] = None
     ) -> DownloadResult:
         """Download the file locally then upload to Telegram."""
         max_bytes = config.MAX_FILE_SIZE_MB * 1024 * 1024
@@ -145,13 +146,17 @@ class DownloaderService:
             tmp_path = Path(tmp_str)
 
             # Download
-            downloaded = await self._download_file(info.direct_url, tmp_path, max_bytes)
+            downloaded = await self._download_file(info.direct_url, tmp_path, max_bytes, status_message)
             if not downloaded:
                 return DownloadResult(success=False, error="File too large or download failed.")
 
             # Upload
             ext = info.filename.lower().rsplit(".", 1)[-1]
             is_video = ext in {"mp4", "mkv", "avi", "mov", "webm", "m4v"}
+            
+            if status_message:
+                await status_message.edit_text("📤 Uploading to Telegram...")
+
 
             with open(tmp_path, "rb") as f:
                 if is_video:
@@ -257,7 +262,7 @@ class DownloaderService:
                 pass
 
     async def _download_file(
-        self, url: str, dest: Path, max_bytes: int
+        self, url: str, dest: Path, max_bytes: int, status_message: Optional[Message] = None
     ) -> bool:
         """Stream download to file. Returns False if size limit exceeded."""
         try:
@@ -276,6 +281,7 @@ class DownloaderService:
                         return False
 
                     downloaded = 0
+                    last_update = 0
                     with open(dest, "wb") as f:
                         async for chunk in resp.content.iter_chunked(1024 * 1024):
                             downloaded += len(chunk)
@@ -283,6 +289,12 @@ class DownloaderService:
                                 logger.warning("Download exceeded size limit mid-stream")
                                 return False
                             f.write(chunk)
+                            
+                            if status_message and content_length > 0:
+                                percentage = int((downloaded / content_length) * 100)
+                                if percentage - last_update >= 10:
+                                    await status_message.edit_text(f"⬇ Downloading... {percentage}%")
+                                    last_update = percentage
 
             logger.info("Downloaded %d bytes to %s", downloaded, dest)
             return True

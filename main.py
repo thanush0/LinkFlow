@@ -29,6 +29,28 @@ from bot import get_application
 setup_logging()
 logger = logging.getLogger(__name__)
 
+# PTB's polling updater logs NetworkError at ERROR level for every transient
+# connection blip (httpx.ReadError, timeouts, etc.) even though it retries
+# automatically.  Downgrade those to DEBUG so the log stays clean.
+import logging as _logging
+
+
+class _PollingNetworkFilter(_logging.Filter):
+    """Suppress noisy but harmless polling NetworkError entries."""
+
+    _NOISE = ("httpx.ReadError", "httpx.ConnectError", "httpx.TimeoutException")
+
+    def filter(self, record: _logging.LogRecord) -> bool:
+        if record.levelno == _logging.ERROR and record.name == "telegram.ext.Updater":
+            msg = record.getMessage()
+            if any(noise in msg for noise in self._NOISE):
+                record.levelno = _logging.DEBUG
+                record.levelname = "DEBUG"
+        return True
+
+
+_logging.getLogger("telegram.ext.Updater").addFilter(_PollingNetworkFilter())
+
 _ptb_app = None   # PTB Application singleton
 
 

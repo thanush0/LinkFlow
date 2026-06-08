@@ -9,14 +9,24 @@ from config import config
 
 
 def setup_logging() -> None:
-    """Configure root logger with file + console handlers."""
+    """Configure root logger with file + console handlers.
+
+    Safe to call multiple times — handlers are only attached once so that
+    uvicorn's module re-imports (which trigger bot.py → setup_logging again)
+    do not produce duplicate log lines.
+    """
+    root = logging.getLogger()
+
+    # Skip if already configured to avoid duplicate handlers on re-import.
+    if root.handlers:
+        return
+
     os.makedirs(os.path.dirname(config.LOG_FILE), exist_ok=True)
 
     fmt = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
     datefmt = "%Y-%m-%d %H:%M:%S"
     formatter = logging.Formatter(fmt, datefmt=datefmt)
 
-    root = logging.getLogger()
     root.setLevel(getattr(logging, config.LOG_LEVEL.upper(), logging.INFO))
 
     # Console

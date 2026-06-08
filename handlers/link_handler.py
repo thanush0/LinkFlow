@@ -127,14 +127,16 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         downloader = DownloaderService(context.bot)
 
         await context.bot.send_chat_action(chat_id, ChatAction.UPLOAD_DOCUMENT)
-        result = await downloader.send_to_telegram(chat_id, info, reply_to)
+        result = await downloader.send_to_telegram(chat_id, info, reply_to, status_message=status)
 
         if result.success:
             if result.file_id:
                 await db.update_file_id(url, result.file_id)
             await status.delete()
         else:
-            await status.edit_text(f"âŒ Could not send file: {result.error}")
+            await status.edit_text(f"❌ Could not send file: {result.error}")
+
+
 
     except (ValueError, ProviderError) as exc:
         await status.edit_text(f"âŒ {exc}")

@@ -54,6 +54,10 @@ class Config:
     # Use either a browser spec like "chrome" / "edge" or a cookies file path.
     YOUTUBE_COOKIES_FROM_BROWSER: str = os.getenv("YOUTUBE_COOKIES_FROM_BROWSER", "")
     YOUTUBE_COOKIES_FILE: str = os.getenv("YOUTUBE_COOKIES_FILE", "")
+    # PO token + visitor_data for bot-check bypass (no cookies needed).
+    # Generate via: https://github.com/iv-org/youtube-po-token-generator
+    YOUTUBE_PO_TOKEN: str = os.getenv("YOUTUBE_PO_TOKEN", "")
+    YOUTUBE_VISITOR_DATA: str = os.getenv("YOUTUBE_VISITOR_DATA", "")
 
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
